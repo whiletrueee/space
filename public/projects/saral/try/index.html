@@ -1,0 +1,676 @@
+<title>Saral Launcher</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Hind:wght@400;500;600&display=swap">
+<style>
+/* Layout: page chrome (notes + state switches) beside a true-to-scale phone; phone screen is a fixed high-contrast look */
+:root {
+  --bg: #F4F5F7;
+  --fg: #141A24;
+  --muted: #5A6476;
+  --line: #DADFE7;
+  --panel: #FFFFFF;
+  --accent: #C76A00;           /* marigold, page chrome only */
+  --display: "Baloo 2", "Hind", system-ui, sans-serif;
+  --body: "Hind", system-ui, sans-serif;
+
+  /* launcher screen palette: fixed, not themed (the phone shows one look) */
+  --s-bg: #F2F4F7;
+  --s-ink: #0E1726;
+  --s-sub: #3D4757;
+  --s-card: #FFFFFF;
+  --s-edge: #D9DEE6;
+  --s-wa: #0E7A3D;
+  --s-phone: #1450A8;
+  --s-log: #5B3FB0;
+  --s-cam: #26313F;
+  --s-warn: #B3261E;
+  --s-saffron: #A34F00;
+  --s-saffron-bg: #FFF1E0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161D; --fg: #E9ECF2; --muted: #9AA4B5; --line: #2A313D; --panel: #1A1F28; --accent: #F2A33A;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161D; --fg: #E9ECF2; --muted: #9AA4B5; --line: #2A313D; --panel: #1A1F28; --accent: #F2A33A;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 40px;
+}
+.wrap { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; }
+@media (max-width: 860px) { .wrap { grid-template-columns: minmax(0, 1fr); } .stage { order: -1; } }
+
+header h1 { font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1.1; margin: 0; text-wrap: balance; }
+header h1 span { color: var(--accent); }
+header p { color: var(--muted); margin: 6px 0 0; max-width: 52ch; }
+
+.notes { display: grid; gap: 24px; min-width: 0; }
+.notes h2 { font-family: var(--display); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 700; }
+.notes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.notes li { max-width: 60ch; }
+.notes b { font-weight: 600; }
+
+.switches { display: grid; gap: 10px; }
+.sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; padding: 5px 10px; border: 0; background: transparent; color: var(--fg); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.seg button:focus-visible, .scr button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+
+/* ---------- phone ---------- */
+.stage { position: sticky; top: 16px; display: grid; justify-items: center; gap: 10px; }
+.phone { width: min(360px, 100%); aspect-ratio: 394 / 879; border-radius: 42px; padding: 10px; background: #0B0E13; box-shadow: 0 30px 60px -30px rgba(10, 20, 40, .55); }
+.scr {
+  --u: calc(100cqw / 394);
+  container-type: inline-size; position: relative; width: 100%; height: 100%; border-radius: 33px; overflow: hidden;
+  background: var(--s-bg); color: var(--s-ink); font-family: var(--body);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.view { --u: calc(100cqw / 394); position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(var(--u) * 30) calc(var(--u) * 16) calc(var(--u) * 16); gap: calc(var(--u) * 12); }
+.scr button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.scr button:active { transform: scale(.97); }
+
+.statusbar { --u: calc(100cqw / 394); position: absolute; top: 0; left: 0; right: 0; height: calc(var(--u) * 26); display: flex; justify-content: space-between; align-items: center; padding: 0 calc(var(--u) * 22); font-size: calc(var(--u) * 12); color: var(--s-sub); font-weight: 600; z-index: 2; }
+
+/* date + panchang */
+.when { display: grid; gap: calc(var(--u) * 8); }
+.clock { background: none; padding: 0; text-align: left; display: grid; }
+.clock .t { font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 68); line-height: .95; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.clock .d1 { font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 25); line-height: 1.15; margin-top: calc(var(--u) * 4); }
+.clock .d2 { font-size: calc(var(--u) * 16); color: var(--s-sub); font-weight: 500; line-height: 1.2; }
+.panchang { background: var(--s-saffron-bg); border-radius: calc(var(--u) * 16); padding: calc(var(--u) * 10) calc(var(--u) * 14); text-align: left; display: grid; gap: calc(var(--u) * 2); box-shadow: 0 0 0 1.5px #F3D3AE inset; }
+.panchang .tithi { font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 21); line-height: 1.15; color: var(--s-saffron); }
+.panchang .next { font-size: calc(var(--u) * 15); color: var(--s-ink); line-height: 1.25; }
+.panchang .next b { font-weight: 600; }
+
+.battery { display: flex; align-items: center; gap: calc(var(--u) * 10); border-radius: calc(var(--u) * 16); padding: calc(var(--u) * 10) calc(var(--u) * 14); background: var(--s-warn); color: #fff; }
+.battery .big { font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 22); line-height: 1.1; }
+.battery .small { font-size: calc(var(--u) * 15); opacity: .92; }
+.battery svg { width: calc(var(--u) * 34); flex: none; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1.15fr 1fr 1fr; gap: calc(var(--u) * 10); flex: 1; min-height: 0; }
+.tile { position: relative; border-radius: calc(var(--u) * 22); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: calc(var(--u) * 14); color: #fff; text-align: left; min-height: 0; }
+.tile svg { width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
+.tile .hi { font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 25); line-height: 1.05; }
+.tile .en { font-size: calc(var(--u) * 15); opacity: .9; line-height: 1.2; }
+.tile.contacts { background: var(--s-phone); }
+.tile.log { background: var(--s-log); }
+.tile.wa { background: var(--s-wa); grid-column: 1 / -1; flex-direction: row; align-items: center; gap: calc(var(--u) * 14); }
+.tile.ph { background: var(--s-card); color: var(--s-ink); box-shadow: 0 0 0 1.5px var(--s-edge) inset; }
+.tile.cam { background: var(--s-cam); }
+.badge { position: absolute; top: calc(var(--u) * 12); right: calc(var(--u) * 12); background: #fff; color: var(--s-warn); font-family: var(--display); font-weight: 800; border-radius: 999px; min-width: calc(var(--u) * 36); padding: calc(var(--u) * 2) calc(var(--u) * 10); font-size: calc(var(--u) * 20); line-height: 1.3; text-align: center; }
+
+/* list screens */
+.bar { display: flex; align-items: baseline; gap: calc(var(--u) * 10); margin-top: calc(var(--u) * 6); }
+.bar .hi { font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 30); line-height: 1; }
+.bar .en { font-size: calc(var(--u) * 17); color: var(--s-sub); }
+.list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: calc(var(--u) * 8); margin: 0 calc(var(--u) * -4); padding: 0 calc(var(--u) * 4); scrollbar-width: thin; }
+.item { display: flex; align-items: center; gap: calc(var(--u) * 12); background: var(--s-card); border-radius: calc(var(--u) * 18); padding: calc(var(--u) * 10); box-shadow: 0 0 0 1.5px var(--s-edge) inset; }
+.item .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 12); background: none; padding: 0; text-align: left; }
+.avatar { width: calc(var(--u) * 56); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; color: #fff; font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 26); flex: none; }
+.who .nm { font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 23); line-height: 1.1; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who .meta { font-size: calc(var(--u) * 15); color: var(--s-sub); display: flex; align-items: center; gap: calc(var(--u) * 6); line-height: 1.2; }
+.who .meta.missed { color: var(--s-warn); font-weight: 600; }
+.who .meta svg { width: calc(var(--u) * 16); height: calc(var(--u) * 16); flex: none; }
+.dial { width: calc(var(--u) * 60); height: calc(var(--u) * 60); border-radius: 50%; background: var(--s-wa); display: grid; place-items: center; flex: none; }
+.dial svg { width: calc(var(--u) * 30); height: calc(var(--u) * 30); }
+.letter { font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 18); color: var(--s-sub); padding: calc(var(--u) * 4) calc(var(--u) * 6) 0; }
+
+/* person screen */
+.p-head { display: grid; justify-items: center; gap: calc(var(--u) * 4); margin-top: calc(var(--u) * 34); }
+.p-head .avatar { width: calc(var(--u) * 160); font-size: calc(var(--u) * 70); }
+.p-head .nm { font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 38); line-height: 1.05; margin-top: calc(var(--u) * 12); text-align: center; }
+.p-head .num { font-size: calc(var(--u) * 20); color: var(--s-sub); font-variant-numeric: tabular-nums; }
+.actions { display: grid; gap: calc(var(--u) * 12); margin-top: auto; }
+.big-btn { border-radius: calc(var(--u) * 22); padding: calc(var(--u) * 18); display: flex; align-items: center; gap: calc(var(--u) * 16); color: #fff; text-align: left; }
+.big-btn svg { width: calc(var(--u) * 46); height: calc(var(--u) * 46); flex: none; }
+.big-btn .hi { font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 30); line-height: 1.05; display: block; }
+.big-btn .en { font-size: calc(var(--u) * 17); opacity: .9; display: block; }
+.big-btn.voice { background: var(--s-wa); }
+.big-btn.video { background: var(--s-phone); }
+.big-btn.back { background: #DCE1E8; color: var(--s-ink); padding-block: calc(var(--u) * 12); }
+.big-btn.back svg { width: calc(var(--u) * 34); height: calc(var(--u) * 34); }
+.big-btn.back .hi { font-size: calc(var(--u) * 24); }
+
+/* pin + family menu */
+.ttl { font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 26); line-height: 1.1; margin-top: calc(var(--u) * 20); }
+.sub { font-size: calc(var(--u) * 15); color: var(--s-sub); }
+.dots { display: flex; gap: calc(var(--u) * 14); justify-content: center; margin: calc(var(--u) * 18) 0; }
+.dots i { width: calc(var(--u) * 16); aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--s-ink); }
+.dots i.on { background: var(--s-ink); }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 10); }
+.pad button { background: var(--s-card); border-radius: calc(var(--u) * 16); font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 28); padding: calc(var(--u) * 12) 0; box-shadow: 0 0 0 1.5px var(--s-edge) inset; }
+.menu { display: grid; gap: calc(var(--u) * 8); }
+.row { background: var(--s-card); border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 11) calc(var(--u) * 14); display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: calc(var(--u) * 16); text-align: left; box-shadow: 0 0 0 1.5px var(--s-edge) inset; }
+.row small { display: block; color: var(--s-sub); font-size: calc(var(--u) * 13); }
+.pill { font-size: calc(var(--u) * 13); font-weight: 600; border-radius: 999px; padding: 2px 10px; background: #E3F1E8; color: var(--s-wa); white-space: nowrap; }
+.pill.off { background: #EEF0F3; color: var(--s-sub); }
+
+/* panchang day + month */
+.navrow { display: flex; align-items: center; gap: calc(var(--u) * 8); margin-top: calc(var(--u) * 4); }
+.navrow .arrow { width: calc(var(--u) * 52); height: calc(var(--u) * 52); border-radius: 50%; background: var(--s-card); box-shadow: 0 0 0 1.5px var(--s-edge) inset; font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 28); line-height: 1; flex: none; }
+.navrow .lbl { flex: 1; min-width: 0; text-align: center; }
+.navrow .lbl b { display: block; font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 22); line-height: 1.1; }
+.navrow .lbl span { font-size: calc(var(--u) * 14); color: var(--s-sub); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: calc(var(--u) * 10); scrollbar-width: thin; }
+.chips { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 6); }
+.chip { background: var(--s-saffron); color: #fff; border-radius: 999px; padding: calc(var(--u) * 4) calc(var(--u) * 12); font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 17); line-height: 1.25; }
+.chip.vrat { background: var(--s-saffron-bg); color: var(--s-saffron); box-shadow: 0 0 0 1.5px #F3D3AE inset; }
+.hero { background: var(--s-saffron-bg); border-radius: calc(var(--u) * 18); padding: calc(var(--u) * 12) calc(var(--u) * 14); box-shadow: 0 0 0 1.5px #F3D3AE inset; }
+.hero .big { font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 28); line-height: 1.1; color: var(--s-saffron); }
+.hero .then { font-size: calc(var(--u) * 16); line-height: 1.3; margin-top: calc(var(--u) * 2); }
+.facts { background: var(--s-card); border-radius: calc(var(--u) * 18); box-shadow: 0 0 0 1.5px var(--s-edge) inset; display: grid; }
+.fact { display: grid; grid-template-columns: 38% 1fr; gap: calc(var(--u) * 8); padding: calc(var(--u) * 9) calc(var(--u) * 14); border-top: 1px solid #E6E9EE; font-size: calc(var(--u) * 17); line-height: 1.3; }
+.fact:first-child { border-top: 0; }
+.fact .k { color: var(--s-sub); }
+.fact .v { font-weight: 600; }
+.fact .v small { display: block; font-weight: 400; color: var(--s-sub); font-size: calc(var(--u) * 14); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 10); }
+.two .big-btn { padding: calc(var(--u) * 12); }
+.two .big-btn .hi { font-size: calc(var(--u) * 22); }
+.month-btn { background: var(--s-saffron); }
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(var(--u) * 4); text-align: center; font-size: calc(var(--u) * 13); color: var(--s-sub); font-weight: 600; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(var(--u) * 4); }
+.cal button { background: var(--s-card); border-radius: calc(var(--u) * 10); padding: calc(var(--u) * 5) 0 calc(var(--u) * 4); display: grid; justify-items: center; gap: 0; box-shadow: 0 0 0 1px var(--s-edge) inset; position: relative; }
+.cal button.k { background: #ECEEF2; }
+.cal button.today { box-shadow: 0 0 0 3px var(--s-ink) inset; }
+.cal .n { font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 20); line-height: 1.1; }
+.cal .t { font-size: calc(var(--u) * 11); color: var(--s-sub); line-height: 1.1; }
+.cal .dot { position: absolute; top: calc(var(--u) * 4); right: calc(var(--u) * 5); width: calc(var(--u) * 8); height: calc(var(--u) * 8); border-radius: 50%; background: var(--s-saffron); }
+.mlist { display: grid; gap: calc(var(--u) * 6); }
+.mlist button { background: var(--s-card); border-radius: calc(var(--u) * 12); padding: calc(var(--u) * 8) calc(var(--u) * 12); display: flex; gap: calc(var(--u) * 10); align-items: baseline; text-align: left; box-shadow: 0 0 0 1px var(--s-edge) inset; font-size: calc(var(--u) * 16); line-height: 1.25; }
+.mlist .dd { font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 20); min-width: calc(var(--u) * 30); color: var(--s-saffron); }
+
+.toast { --u: calc(100cqw / 394); position: absolute; left: calc(var(--u) * 16); right: calc(var(--u) * 16); bottom: calc(var(--u) * 18); background: var(--s-ink); color: #fff; border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 12) calc(var(--u) * 14); font-size: calc(var(--u) * 15); z-index: 5; }
+.caption { font-size: 13px; color: var(--muted); text-align: center; max-width: 360px; margin: 0; }
+
+@media (prefers-reduced-motion: reduce) { .scr button:active { transform: none; } }
+</style>
+
+<div class="wrap">
+  <section class="notes">
+    <header>
+      <h1>Saral <span>Launcher</span></h1>
+      <p>A home screen made only for Dada-Dadi: one screen, one tap, Hindi with English, nothing to get lost in. This is a clickable mockup; tap around the phone.</p>
+    </header>
+
+    <div>
+      <h2>Try states</h2>
+      <div class="switches">
+        <div class="sw"><span>Missed calls</span>
+          <span class="seg" id="seg-missed"><button type="button" data-v="0" aria-pressed="false">None</button><button type="button" data-v="2" aria-pressed="true">2</button></span></div>
+        <div class="sw"><span>Battery</span>
+          <span class="seg" id="seg-batt"><button type="button" data-v="64" aria-pressed="true">64%</button><button type="button" data-v="12" aria-pressed="false">12%</button></span></div>
+        <div class="sw"><span>Screen</span>
+          <span class="seg" id="seg-view"><button type="button" data-v="home" aria-pressed="true">Home</button><button type="button" data-v="contacts" aria-pressed="false">Contacts</button><button type="button" data-v="log" aria-pressed="false">Calls</button><button type="button" data-v="pin" aria-pressed="false">Family menu</button></span></div>
+      </div>
+      <p class="hint">Family menu on the real phone: tap the clock 7 times, then PIN. Mockup PIN is 1234.</p>
+    </div>
+
+    <div>
+      <h2>What they see</h2>
+      <ul>
+        <li><b>Clock and date</b>, Hindi first, with a saffron <b>Panchang line</b>: today's tithi and today's or the next festival. Tap it for the full day: tithi with end time, nakshatra, yoga, karana, sunrise, moonrise, Rahu kaal, Abhijit, samvat. ‹ › moves day by day; <b>महीना</b> opens the month with every festival.</li>
+        <li><b>संपर्क / Contacts</b>: every saved contact, A to Z, big rows.</li>
+        <li><b>कॉल / Calls</b>: recent calls with missed ones in red, and a green button on each row to call straight back. The home tile shows the missed count.</li>
+        <li>Tapping any <b>name</b> opens Phone call or WhatsApp video.</li>
+        <li><b>WhatsApp, Photos, Camera</b> as big tiles. YouTube is off the home screen.</li>
+        <li><b>Charge warning</b> only below 20%.</li>
+      </ul>
+    </div>
+
+    <div>
+      <h2>What is gone</h2>
+      <ul>
+        <li>App drawer, search bar, Google feed, widgets, folders, wallpaper picker.</li>
+        <li>Swipes and long-press menus. A long press does the same as a tap.</li>
+        <li>Any way for them to move, delete or add icons.</li>
+      </ul>
+    </div>
+
+    <div>
+      <h2>For family</h2>
+      <ul>
+        <li>Hidden menu (clock ×7 + PIN): choose apps, Panchang on/off, ad block on/off, open the normal launcher.</li>
+        <li>Same settings as a JSON file you can push from the Mac with adb.</li>
+        <li>Contacts and calls here are sample data. The Panchang is real: Varanasi, 2026–2027, purnimanta, checked against published festival dates.</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="stage">
+    <div class="phone">
+      <div class="scr" id="scr">
+        <div class="statusbar"><span id="sb-time">10:42</span><span id="sb-batt">Wi-Fi · 64%</span></div>
+
+        <!-- HOME -->
+        <div class="view" id="v-home">
+          <div class="when">
+            <button type="button" class="clock" id="clock" aria-label="Clock">
+              <span class="t" id="c-time">10:42</span>
+              <span class="d1" id="c-hi">रविवार, 15 नवंबर</span>
+              <span class="d2" id="c-en">Sunday, 15 November</span>
+            </button>
+            <button type="button" class="panchang" data-act="panchang">
+              <span class="tithi" id="h-tithi">कार्तिक शुक्ल षष्ठी</span>
+              <span class="next" id="h-next">पंचांग लोड हो रहा है</span>
+            </button>
+          </div>
+
+          <div class="battery" id="battery" hidden>
+            <svg viewBox="0 0 34 20" aria-hidden="true"><rect x="1" y="2" width="28" height="16" rx="3" fill="none" stroke="#fff" stroke-width="2.5"/><rect x="30" y="7" width="3" height="6" rx="1" fill="#fff"/><rect x="4" y="5" width="5" height="10" rx="1" fill="#fff"/></svg>
+            <div><div class="big">चार्ज करें · 12%</div><div class="small">Please charge the phone</div></div>
+          </div>
+
+          <div class="grid">
+            <button type="button" class="tile contacts" data-go="contacts">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+              <span><span class="hi">संपर्क</span><br><span class="en">Contacts</span></span>
+            </button>
+            <button type="button" class="tile log" data-go="log">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+              <span><span class="hi">कॉल</span><br><span class="en">Recent calls</span></span>
+              <span class="badge" id="badge">2</span>
+            </button>
+            <button type="button" class="tile wa" data-app="WhatsApp">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 2C6.48 2 2 6.03 2 11c0 2.4 1.05 4.58 2.77 6.2L4 22l4.6-2.1c1.07.3 2.2.46 3.4.46 5.52 0 10-4.03 10-9S17.52 2 12 2z"/><path fill="#0E7A3D" d="M9.2 7.6c.3 0 .5.1.6.4l.7 1.6c.1.3 0 .5-.1.7l-.5.6c.6 1.2 1.6 2.2 2.8 2.8l.6-.5c.2-.2.5-.2.7-.1l1.6.7c.3.1.4.4.4.6-.1 1-.9 1.8-1.9 1.8-3.3-.2-6-2.9-6.2-6.2 0-1 .8-1.8 1.8-1.9z"/></svg>
+              <span><span class="hi">व्हाट्सऐप</span><br><span class="en">WhatsApp</span></span>
+            </button>
+            <button type="button" class="tile ph" data-app="Photos">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 12V3a4.5 4.5 0 0 1 0 9z"/><path fill="#FBBC04" d="M12 12h9a4.5 4.5 0 0 1-9 0z"/><path fill="#34A853" d="M12 12v9a4.5 4.5 0 0 1 0-9z"/><path fill="#4285F4" d="M12 12H3a4.5 4.5 0 0 1 9 0z"/></svg>
+              <span><span class="hi">फ़ोटो</span><br><span class="en">Photos</span></span>
+            </button>
+            <button type="button" class="tile cam" data-app="Camera">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/><circle cx="12" cy="12" r="3.2" fill="#fff"/></svg>
+              <span><span class="hi">कैमरा</span><br><span class="en">Camera</span></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- CONTACTS -->
+        <div class="view" id="v-contacts" hidden>
+          <div class="bar"><span class="hi">संपर्क</span><span class="en">Contacts</span></div>
+          <div class="list" id="contact-list"></div>
+          <button type="button" class="big-btn back" data-go="home">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0E1726" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            <span><span class="hi">वापस</span><span class="en">Back</span></span>
+          </button>
+        </div>
+
+        <!-- CALL LOG -->
+        <div class="view" id="v-log" hidden>
+          <div class="bar"><span class="hi">कॉल</span><span class="en">Recent calls</span></div>
+          <div class="list" id="log-list"></div>
+          <button type="button" class="big-btn back" data-go="home">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0E1726" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            <span><span class="hi">वापस</span><span class="en">Back</span></span>
+          </button>
+        </div>
+
+        <!-- PERSON -->
+        <div class="view" id="v-person" hidden>
+          <div class="p-head">
+            <span class="avatar" id="p-av">R</span>
+            <span class="nm" id="p-nm">Rahul</span>
+            <span class="num" id="p-num">98xxx xxx01</span>
+          </div>
+          <div class="actions">
+            <button type="button" class="big-btn voice" data-act="call">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+              <span><span class="hi">कॉल करें</span><span class="en">Phone call</span></span>
+            </button>
+            <button type="button" class="big-btn video" data-act="video">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+              <span><span class="hi">वीडियो कॉल</span><span class="en">WhatsApp video</span></span>
+            </button>
+            <button type="button" class="big-btn back" data-act="back">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0E1726" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+              <span><span class="hi">वापस</span><span class="en">Back</span></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- PANCHANG DAY -->
+        <div class="view" id="v-pday" hidden>
+          <div class="navrow">
+            <button type="button" class="arrow" data-step="-1" aria-label="Previous day">‹</button>
+            <div class="lbl"><b id="pd-date">रविवार, 15 नवंबर</b><span id="pd-en">Sunday, 15 November 2026</span></div>
+            <button type="button" class="arrow" data-step="1" aria-label="Next day">›</button>
+          </div>
+          <div class="scroll" id="pd-body"></div>
+          <div class="two">
+            <button type="button" class="big-btn month-btn" data-act="month"><span><span class="hi">महीना</span><span class="en">Month</span></span></button>
+            <button type="button" class="big-btn back" data-act="pback"><span><span class="hi">वापस</span><span class="en">Back</span></span></button>
+          </div>
+        </div>
+
+        <!-- PANCHANG MONTH -->
+        <div class="view" id="v-month" hidden>
+          <div class="navrow">
+            <button type="button" class="arrow" data-mstep="-1" aria-label="Previous month">‹</button>
+            <div class="lbl"><b id="pm-title">नवंबर 2026</b><span id="pm-sub">कार्तिक · मार्गशीर्ष</span></div>
+            <button type="button" class="arrow" data-mstep="1" aria-label="Next month">›</button>
+          </div>
+          <div class="scroll">
+            <div class="wk"><span>रवि</span><span>सोम</span><span>मंगल</span><span>बुध</span><span>गुरु</span><span>शुक्र</span><span>शनि</span></div>
+            <div class="cal" id="pm-cal"></div>
+            <div class="mlist" id="pm-list"></div>
+          </div>
+          <button type="button" class="big-btn back" data-go="home">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0E1726" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            <span><span class="hi">घर</span><span class="en">Home</span></span>
+          </button>
+        </div>
+
+        <!-- PIN -->
+        <div class="view" id="v-pin" hidden>
+          <div class="ttl">Family menu</div>
+          <div class="sub">For family only. Enter PIN (mockup: 1234).</div>
+          <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+          <div class="pad" id="pad">
+            <button type="button">1</button><button type="button">2</button><button type="button">3</button>
+            <button type="button">4</button><button type="button">5</button><button type="button">6</button>
+            <button type="button">7</button><button type="button">8</button><button type="button">9</button>
+            <button type="button" data-k="x">✕</button><button type="button">0</button><button type="button" data-k="del">⌫</button>
+          </div>
+        </div>
+
+        <!-- MENU -->
+        <div class="view" id="v-menu" hidden>
+          <div class="ttl">Family menu</div>
+          <div class="menu">
+            <button type="button" class="row"><span>Apps on home<small>WhatsApp, Photos, Camera</small></span><span class="pill off">Edit</span></button>
+            <button type="button" class="row" data-toggle="pc"><span>Panchang line<small>Tithi and next vrat under the date</small></span><span class="pill" id="pill-pc">On</span></button>
+            <button type="button" class="row" data-toggle="ad"><span>Ad block<small>Private DNS: dns.adguard-dns.com</small></span><span class="pill" id="pill-ad">On</span></button>
+            <button type="button" class="row"><span>Text size<small>Large · Extra large</small></span><span class="pill off">Large</span></button>
+            <button type="button" class="row" data-act="normal"><span>Open normal launcher<small>Moto home screen, for fixing things</small></span><span class="pill off">Open</span></button>
+          </div>
+          <div class="actions">
+            <button type="button" class="big-btn back" data-go="home">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0E1726" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+              <span><span class="hi">Done</span><span class="en">Back to home</span></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="toast" id="toast" hidden></div>
+      </div>
+    </div>
+    <p class="caption">Drawn at the Moto g37 power's real proportions (394 × 879 dp). Long press behaves like a tap. Contacts and calls are sample data; Panchang is real (Varanasi 2026–27).</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var PHONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>';
+  var ARROW = {
+    missed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.59 7 12 14.59 6.41 9H11V7H3v8h2v-4.59l7 7 9-9z"/></svg>',
+    "in": '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0E7A3D" d="M20 5.41 18.59 4 7 15.59V9H5v10h10v-2H8.41z"/></svg>',
+    out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1450A8" d="M9 5v2h6.59L4 18.59 5.41 20 17 8.41V15h2V5z"/></svg>'
+  };
+  var COLORS = ["#7A4FD0", "#C24E7A", "#1F8A87", "#B5651D", "#2F6FD0", "#8A5A2B", "#3F7D3A", "#A23B72"];
+  var contacts = [
+    { nm: "Anita Didi", num: "98xxx xxx14" }, { nm: "Anya (पोती)", num: "70xxx xxx52" },
+    { nm: "Bablu Doodh", num: "88xxx xxx09" }, { nm: "Dr. Sharma", num: "94xxx xxx30" },
+    { nm: "Gupta Ji", num: "99xxx xxx77" }, { nm: "Kamla Bua", num: "96xxx xxx21" },
+    { nm: "Mohan Bhaiya", num: "97xxx xxx48" }, { nm: "Pandit Ji", num: "91xxx xxx66" },
+    { nm: "Priya (बहू)", num: "98xxx xxx02" }, { nm: "Rahul (बेटा)", num: "98xxx xxx01" },
+    { nm: "Sunita Chachi", num: "93xxx xxx85" }, { nm: "Vikas Medical", num: "90xxx xxx13" }
+  ];
+  var log = [
+    { c: 9, type: "missed", when: "आज 9:40 सुबह" },
+    { c: 3, type: "missed", when: "आज 8:15 सुबह" },
+    { c: 8, type: "out", when: "कल 7:30 शाम" },
+    { c: 1, type: "in", when: "कल 6:05 शाम" },
+    { c: 5, type: "in", when: "शुक्रवार 11:20 सुबह" },
+    { c: 2, type: "out", when: "गुरुवार 4:10 शाम" }
+  ];
+  var LABEL = { missed: "मिस्ड कॉल", "in": "आई कॉल", out: "की गई कॉल" };
+
+  var dayHi = ["रविवार", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार"];
+  var dayEn = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var monHi = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
+  var monEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var $ = function (id) { return document.getElementById(id); };
+  var views = ["home", "contacts", "log", "person", "pday", "month", "pin", "menu"];
+
+  // ---------- Panchang (real data: Varanasi 2026–2027, generated by panchang/generate.py) ----------
+  var P = null, pIdx = 0, mY = 2026, mM = 10, todayIdx = 0;
+  var MON_HI_SHORT = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
+  var TSHORT = { "प्रतिपदा": "1", "द्वितीया": "2", "तृतीया": "3", "चतुर्थी": "4", "पंचमी": "5", "षष्ठी": "6", "सप्तमी": "7", "अष्टमी": "8", "नवमी": "9", "दशमी": "10", "एकादशी": "11", "द्वादशी": "12", "त्रयोदशी": "13", "चतुर्दशी": "14", "पूर्णिमा": "पूर्णिमा", "अमावस्या": "अमावस" };
+  function parseDate(s) { var a = s.split("-"); return new Date(+a[0], +a[1] - 1, +a[2]); }
+  function hiDate(s, withYear) { var d = parseDate(s); return d.getDate() + " " + MON_HI_SHORT[d.getMonth()] + (withYear ? " " + d.getFullYear() : ""); }
+  function clock12(hhmm) {
+    var h = +hhmm.slice(0, 2), m = hhmm.slice(3, 5);
+    var part = h < 4 ? "रात" : h < 12 ? "सुबह" : h < 16 ? "दोपहर" : h < 20 ? "शाम" : "रात";
+    return part + " " + (h % 12 || 12) + ":" + m;
+  }
+  function until(u, dateStr) {
+    if (!u) return "";
+    var next = u.indexOf("(+1)") > -1;
+    var t = clock12(u.slice(0, 5));
+    if (next) { var d = parseDate(dateStr); d.setDate(d.getDate() + 1); t += " (" + d.getDate() + " " + MON_HI_SHORT[d.getMonth()] + ")"; }
+    return t + " तक";
+  }
+  function spanText(list, dateStr) {
+    return list.map(function (x, i) {
+      if (i === 0) return x.name + (x.until ? " — " + until(x.until, dateStr) : " — पूरे दिन");
+      return "<small>फिर " + x.name + (x.until ? " — " + until(x.until, dateStr) : "") + "</small>";
+    }).join("");
+  }
+  function evText(d, kinds) { return d.events.filter(function (e) { return kinds.indexOf(e.kind) > -1; }).map(function (e) { return e.name; }); }
+  function renderHome() {
+    if (!P) return;
+    var d = P.days[todayIdx];
+    $("h-tithi").textContent = d.maas_purnimanta + " " + d.paksha + " " + d.tithi[0].name;
+    var today = evText(d, ["festival", "vrat"]);
+    if (today.length) { $("h-next").innerHTML = "आज: <b>" + today.join(" · ") + "</b>"; return; }
+    for (var i = todayIdx + 1; i < P.days.length; i++) {
+      var n = evText(P.days[i], ["festival"]).concat(evText(P.days[i], ["vrat"]).filter(function (x) { return /एकादशी|पूर्णिमा|अमावस्या/.test(x); }));
+      if (n.length) { $("h-next").innerHTML = "आगे: <b>" + n[0] + "</b> · " + P.days[i].vaar + ", " + hiDate(P.days[i].date); return; }
+    }
+  }
+  function renderDay() {
+    var d = P.days[pIdx], dt = parseDate(d.date);
+    $("pd-date").textContent = d.vaar + ", " + hiDate(d.date);
+    $("pd-en").textContent = dt.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    var fest = d.events.filter(function (e) { return e.kind !== "vrat"; }), vrat = d.events.filter(function (e) { return e.kind === "vrat"; });
+    var html = "";
+    if (d.events.length) {
+      html += '<div class="chips">' + fest.map(function (e) { return '<span class="chip">' + e.name + "</span>"; }).join("") +
+        vrat.map(function (e) { return '<span class="chip vrat">' + e.name + "</span>"; }).join("") + "</div>";
+    }
+    var t0 = d.tithi[0];
+    html += '<div class="hero"><div class="big">' + d.maas_purnimanta + " " + t0.paksha + " " + t0.name + '</div><div class="then">' +
+      (t0.until ? until(t0.until, d.date) + (d.tithi[1] ? ", फिर " + d.tithi[1].name : "") : "पूरे दिन") + "</div></div>";
+    var rows = [
+      ["सूर्योदय · सूर्यास्त", clock12(d.sunrise) + " · " + clock12(d.sunset)],
+      ["चन्द्रोदय", d.moonrise ? clock12(d.moonrise) : "—"],
+      ["नक्षत्र", spanText(d.nakshatra, d.date)],
+      ["योग", spanText(d.yoga, d.date)],
+      ["करण", spanText(d.karana, d.date)],
+      ["चन्द्र राशि", d.moon_rashi],
+      ["सूर्य राशि", d.sun_rashi],
+      ["राहुकाल", d.rahu_kaal.split("–").map(clock12).join(" – ") + "<small>शुभ काम न करें</small>"],
+      ["अभिजित मुहूर्त", d.abhijit ? d.abhijit.split("–").map(clock12).join(" – ") + "<small>शुभ समय</small>" : "आज नहीं (बुधवार)"],
+      ["मास", d.maas_purnimanta + (d.maas_amanta !== d.maas_purnimanta ? "<small>अमान्त: " + d.maas_amanta + "</small>" : "")],
+      ["संवत", "विक्रम " + d.vikram_samvat + "<small>शक " + d.shaka_samvat + "</small>"]
+    ];
+    html += '<div class="facts">' + rows.map(function (r) { return '<div class="fact"><span class="k">' + r[0] + '</span><span class="v">' + r[1] + "</span></div>"; }).join("") + "</div>";
+    html += '<p class="sub" style="margin:0">वाराणसी के लिए। पूर्णिमान्त मास।</p>';
+    $("pd-body").innerHTML = html; $("pd-body").scrollTop = 0;
+  }
+  function renderMonth() {
+    var first = new Date(mY, mM, 1), html = "", list = "", maas = {};
+    for (var b = 0; b < first.getDay(); b++) html += "<span></span>";
+    P.days.forEach(function (d, i) {
+      var dt = parseDate(d.date);
+      if (dt.getFullYear() !== mY || dt.getMonth() !== mM) return;
+      maas[d.maas_purnimanta] = 1;
+      var t = d.tithi[0], has = evText(d, ["festival", "sankranti", "civil"]).length;
+      html += '<button type="button" data-pday="' + i + '" class="' + (t.paksha === "कृष्ण" ? "k" : "") + (i === todayIdx ? " today" : "") + '">' +
+        (has ? '<i class="dot"></i>' : "") + '<span class="n">' + dt.getDate() + '</span><span class="t">' + (t.paksha === "कृष्ण" ? "कृ " : "शु ") + TSHORT[t.name] + "</span></button>";
+      var names = evText(d, ["festival", "sankranti", "civil"]).concat(evText(d, ["vrat"]).filter(function (x) { return /एकादशी|पूर्णिमा|अमावस्या|संकष्टी/.test(x); }));
+      if (names.length) list += '<button type="button" data-pday="' + i + '"><span class="dd">' + dt.getDate() + "</span><span>" + names.join(" · ") + "</span></button>";
+    });
+    $("pm-title").textContent = MON_HI_SHORT[mM] + " " + mY;
+    $("pm-sub").textContent = Object.keys(maas).join(" · ");
+    $("pm-cal").innerHTML = html; $("pm-list").innerHTML = list;
+  }
+  function loadPanchang() {
+    fetch("panchang-2026-2027.json").then(function (r) { return r.json(); }).then(function (data) {
+      P = data;
+      var now = new Date(), iso = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+      todayIdx = Math.max(0, P.days.findIndex(function (d) { return d.date === iso; }));
+      if (P.days[todayIdx].date !== iso) todayIdx = P.days.findIndex(function (d) { return d.date === "2026-11-15"; });
+      pIdx = todayIdx; var t = parseDate(P.days[todayIdx].date); mY = t.getFullYear(); mM = t.getMonth();
+      renderHome();
+    }).catch(function () { $("h-next").textContent = "आगे: देवउठनी एकादशी · शनिवार, 21 नवंबर"; });
+  }
+  var current = "home", from = "home", pin = "", clockTaps = 0, clockTimer = null, toastTimer = null, missed = 2;
+  var flags = { pc: true, ad: true };
+
+  function initials(nm) { return nm.replace(/[^A-Za-z ]/g, "").trim().charAt(0).toUpperCase(); }
+  function avatar(i) { var c = contacts[i]; return '<span class="avatar" style="background:' + COLORS[i % COLORS.length] + '">' + initials(c.nm) + "</span>"; }
+
+  function renderContacts() {
+    var html = "", lastL = "";
+    contacts.forEach(function (c, i) {
+      var L = initials(c.nm);
+      if (L !== lastL) { html += '<div class="letter">' + L + "</div>"; lastL = L; }
+      html += '<div class="item"><button type="button" class="who" data-person="' + i + '">' + avatar(i) +
+        '<span style="min-width:0"><span class="nm">' + c.nm + '</span><span class="meta">' + c.num + "</span></span></button></div>";
+    });
+    $("contact-list").innerHTML = html;
+  }
+  function renderLog() {
+    var html = "";
+    log.forEach(function (e, idx) {
+      if (missed === 0 && e.type === "missed") return;
+      var c = contacts[e.c];
+      html += '<div class="item"><button type="button" class="who" data-person="' + e.c + '">' + avatar(e.c) +
+        '<span style="min-width:0"><span class="nm">' + c.nm + '</span><span class="meta ' + (e.type === "missed" ? "missed" : "") + '">' +
+        ARROW[e.type] + LABEL[e.type] + " · " + e.when + "</span></span></button>" +
+        '<button type="button" class="dial" data-dial="' + e.c + '" aria-label="Call ' + c.nm + '">' + PHONE + "</button></div>";
+    });
+    $("log-list").innerHTML = html;
+  }
+
+  function show(v) {
+    if (v === "person") from = current;
+    current = v;
+    views.forEach(function (n) { $("v-" + n).hidden = n !== v; });
+    document.querySelectorAll("#seg-view button").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.v === v || (b.dataset.v === "pin" && v === "menu")));
+    });
+  }
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2400);
+  }
+  function tick() {
+    var d = new Date(), h = d.getHours() % 12 || 12, m = String(d.getMinutes()).padStart(2, "0");
+    $("c-time").textContent = h + ":" + m;
+    $("sb-time").textContent = h + ":" + m;
+    $("c-hi").textContent = dayHi[d.getDay()] + ", " + d.getDate() + " " + monHi[d.getMonth()];
+    $("c-en").textContent = dayEn[d.getDay()] + ", " + d.getDate() + " " + monEn[d.getMonth()];
+  }
+  function setBatt(v) { $("battery").hidden = v >= 20; $("sb-batt").textContent = "Wi-Fi · " + v + "%"; }
+  function setMissed(n) { missed = n; $("badge").hidden = n === 0; $("badge").textContent = n; renderLog(); }
+  function seg(id, fn) {
+    document.querySelectorAll("#" + id + " button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        document.querySelectorAll("#" + id + " button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        fn(b.dataset.v);
+      });
+    });
+  }
+  function renderDots() { document.querySelectorAll("#dots i").forEach(function (d, i) { d.classList.toggle("on", i < pin.length); }); }
+  function openPerson(i) {
+    var c = contacts[i];
+    $("p-av").textContent = initials(c.nm); $("p-av").style.background = COLORS[i % COLORS.length];
+    $("p-nm").textContent = c.nm; $("p-num").textContent = c.num;
+    show("person");
+  }
+
+  // Long press = tap: activate on release regardless of hold time; never show a context menu.
+  // A finger that moves (scrolling a list) does not count as a tap.
+  var scr = $("scr"), downEl = null, downY = 0, last = 0;
+  scr.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  scr.addEventListener("pointerdown", function (e) { downEl = e.target.closest("button"); downY = e.clientY; });
+  scr.addEventListener("pointerup", function (e) {
+    var el = e.target.closest("button");
+    if (el && el === downEl && Math.abs(e.clientY - downY) < 12) activate(el);
+    downEl = null;
+  });
+  scr.addEventListener("pointercancel", function () { downEl = null; });
+  scr.addEventListener("click", function (e) {
+    if (e.detail === 0) { var el = e.target.closest("button"); if (el) activate(el); } // keyboard
+  });
+
+  function activate(el) {
+    var now = Date.now(); if (now - last < 250) return; last = now;
+    if (el.id === "clock") {
+      clockTaps++; clearTimeout(clockTimer);
+      clockTimer = setTimeout(function () { clockTaps = 0; }, 1500);
+      if (clockTaps >= 7) { clockTaps = 0; pin = ""; renderDots(); show("pin"); }
+      return;
+    }
+    if (el.dataset.dial) { toast("Calling " + contacts[+el.dataset.dial].nm + " (phone call)."); return; }
+    if (el.dataset.person) { openPerson(+el.dataset.person); return; }
+    if (el.dataset.go) { show(el.dataset.go); return; }
+    if (el.dataset.app) { toast("Opens " + el.dataset.app + "."); return; }
+    if (el.dataset.toggle) {
+      var k = el.dataset.toggle; flags[k] = !flags[k];
+      $("pill-" + k).textContent = flags[k] ? "On" : "Off"; $("pill-" + k).classList.toggle("off", !flags[k]);
+      if (k === "pc") document.querySelector(".panchang").hidden = !flags.pc;
+      return;
+    }
+    var act = el.dataset.act;
+    if (act === "back") { show(from === "person" ? "home" : from); return; }
+    if (act === "call") { toast("Starts a phone call to " + $("p-nm").textContent + "."); return; }
+    if (act === "video") { toast("Starts a WhatsApp video call to " + $("p-nm").textContent + "."); return; }
+    if (act === "panchang") { if (!P) { toast("Panchang data did not load."); return; } from = "home"; pIdx = todayIdx; renderDay(); show("pday"); return; }
+    if (act === "month") { var md = parseDate(P.days[pIdx].date); mY = md.getFullYear(); mM = md.getMonth(); renderMonth(); show("month"); return; }
+    if (act === "pback") { show(from === "month" ? "month" : "home"); return; }
+    if (el.dataset.step) { var ni = pIdx + +el.dataset.step; if (ni >= 0 && ni < P.days.length) { pIdx = ni; renderDay(); } return; }
+    if (el.dataset.mstep) {
+      var nm = mM + +el.dataset.mstep, ny = mY + Math.floor(nm / 12); nm = (nm + 12) % 12;
+      if (ny >= 2026 && ny <= 2027) { mY = ny; mM = nm; renderMonth(); }
+      return;
+    }
+    if (el.dataset.pday) { pIdx = +el.dataset.pday; from = "month"; renderDay(); current = "pday"; views.forEach(function (n) { $("v-" + n).hidden = n !== "pday"; }); return; }
+    if (act === "normal") { toast("Opens the Moto home screen until you press Home twice."); return; }
+    if (el.parentElement && el.parentElement.id === "pad") {
+      var key = el.dataset.k;
+      if (key === "x") { show("home"); return; }
+      if (key === "del") { pin = pin.slice(0, -1); renderDots(); return; }
+      pin += el.textContent; renderDots();
+      if (pin.length === 4) {
+        if (pin === "1234") { setTimeout(function () { show("menu"); }, 150); }
+        else { toast("Wrong PIN. Try again."); pin = ""; setTimeout(renderDots, 300); }
+      }
+    }
+  }
+
+  seg("seg-missed", function (v) { setMissed(+v); });
+  seg("seg-batt", function (v) { setBatt(+v); });
+  seg("seg-view", function (v) { if (v === "pin") { pin = ""; renderDots(); } show(v); });
+
+  renderContacts();
+  loadPanchang();
+  tick(); setInterval(tick, 15000);
+  setBatt(64); setMissed(2);
+})();
+</script>
