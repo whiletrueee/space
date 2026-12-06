@@ -10,7 +10,7 @@ stats: 2 phones | 44 apps removed | 730 days of Panchang | 146 KB app
 
 ## The problem
 
-My grandparents got new phones. In the first week, the phones did these things:
+I gave my grandparents two new phones, the Motorola moto g37 power. In the first week, the phones did these things:
 
 - Ads came on the lock screen, and apps that nobody asked for installed themselves.
 - Notifications came all day. Most of them were from apps that they did not use.
