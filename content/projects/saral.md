@@ -36,6 +36,8 @@ Saral (सरल, "simple") is an Android launcher. It replaces the home screen.
 
 [Try the clickable mockup](/projects/saral/try/) in your browser. It uses sample contacts.
 
+Saral is open source (MIT). The launcher, the setup script and the Panchang generator are on [GitHub](https://github.com/whiletrueee/saral).
+
 ## Decisions
 
 ### A launcher, not a "senior mode"
@@ -58,7 +60,7 @@ The Panchang is important to them, and every app for it is full of ads. So the p
 
 ## What broke
 
-- **The WhatsApp video button stopped working.** A WhatsApp update ignored the Android intent that starts a call to a contact. There was no error. Now the button opens the chat with that person, and they tap the video icon. It is one extra tap, but it always works.
+- **The WhatsApp video button stopped working.** WhatsApp 2.26.45 ignored the Android intent that starts a call to a contact. There was no error. For some weeks, the button opened the chat with that person, and they tapped the video icon. WhatsApp 2.26.47 accepts the intent again, so the button starts the video call with one tap.
 - **The lock screen said "press and hold to edit".** A long press on the lock screen opened a wallpaper editor. I turned off the two system apps that caused it. Now Saral draws its own lock screen wallpaper with one instruction in Hindi.
 - **Wireless debugging was not reliable from my Mac.** The phone did not show up by name on the network. The fix is a small scan for the open port.
 
